@@ -288,4 +288,52 @@ async def chat(request: ChatRequest):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    import socket
+    import sys
+    
+    # 預設端口
+    DEFAULT_PORT = 8000
+    
+    def check_port(port):
+        """檢查端口是否可用"""
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind(('0.0.0.0', port))
+                return True
+            except OSError:
+                return False
+    
+    # 從環境變數獲取端口，如果沒有則使用預設值
+    port = int(os.getenv("PORT", DEFAULT_PORT))
+    
+    # 檢查端口是否被佔用
+    if not check_port(port):
+        print(f"⚠️  警告：端口 {port} 已被佔用，嘗試使用其他端口...")
+        # 嘗試找到可用端口
+        for alternative_port in range(port + 1, port + 10):
+            if check_port(alternative_port):
+                port = alternative_port
+                print(f"✅ 使用端口 {port} 啟動服務")
+                break
+        else:
+            print(f"❌ 錯誤：無法找到可用端口（嘗試範圍：{port} - {port + 9}）")
+            print(f"請檢查是否有其他服務佔用了端口，或手動設定 PORT 環境變數")
+            sys.exit(1)
+    
+    print(f"🚀 啟動 FastAPI 服務...")
+    print(f"📍 服務地址: http://0.0.0.0:{port}")
+    print(f"📍 本地訪問: http://localhost:{port}")
+    print(f"📍 API 文檔: http://localhost:{port}/docs")
+    print(f"")
+    
+    try:
+        uvicorn.run(app, host="0.0.0.0", port=port, log_level="info")
+    except OSError as e:
+        if "Address already in use" in str(e) or "只允許使用一次" in str(e):
+            print(f"❌ 錯誤：端口 {port} 已被佔用")
+            print(f"請執行以下命令檢查並關閉佔用端口的進程：")
+            print(f"   Windows: netstat -ano | findstr :{port}")
+            print(f"   然後使用 taskkill /PID <PID> /F 關閉進程")
+            sys.exit(1)
+        else:
+            raise
