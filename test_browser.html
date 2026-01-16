@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QA Backend API 測試</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+        }
+        .link {
+            display: inline-block;
+            margin: 10px 10px 10px 0;
+            padding: 10px 20px;
+            background: #007bff;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+        }
+        .link:hover {
+            background: #0056b3;
+        }
+        .test-form {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 5px;
+        }
+        input[type="text"] {
+            width: 70%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        button {
+            padding: 10px 20px;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #218838;
+        }
+        #result {
+            margin-top: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 5px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 QA Backend API 測試頁面</h1>
+        <p>FastAPI 伺服器運行在 <strong>http://localhost:8000</strong></p>
+        
+        <div>
+            <a href="http://localhost:8000" class="link" target="_blank">API 根端點</a>
+            <a href="http://localhost:8000/docs" class="link" target="_blank">Swagger UI 文檔</a>
+            <a href="http://localhost:8000/redoc" class="link" target="_blank">ReDoc 文檔</a>
+        </div>
+
+        <div class="test-form">
+            <h2>測試 /chat 端點</h2>
+            <input type="text" id="question" placeholder="輸入您的問題..." value="醫美跟一般美容有什麼差別？">
+            <button onclick="testChat()">發送問題</button>
+            <div id="result"></div>
+        </div>
+    </div>
+
+    <script>
+        async function testChat() {
+            const question = document.getElementById('question').value;
+            const resultDiv = document.getElementById('result');
+            
+            if (!question) {
+                alert('請輸入問題');
+                return;
+            }
+
+            resultDiv.style.display = 'block';
+            resultDiv.innerHTML = '<p>正在發送請求...</p>';
+
+            try {
+                const response = await fetch('http://localhost:8000/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ message: question })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <h3>回答：</h3>
+                        <p>${data.answer}</p>
+                        ${data.sources && data.sources.length > 0 ? `
+                            <h4>參考資料 (${data.sources.length} 筆)：</h4>
+                            <ul>
+                                ${data.sources.map(s => `<li>${s.content.substring(0, 100)}...</li>`).join('')}
+                            </ul>
+                        ` : ''}
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<p style="color: red;">錯誤: ${data.detail || '未知錯誤'}</p>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p style="color: red;">請求失敗: ${error.message}</p>`;
+            }
+        }
+    </script>
+</body>
+</html>
