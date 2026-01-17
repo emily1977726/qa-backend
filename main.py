@@ -265,10 +265,74 @@ async def chat(request: ChatRequest):
         
         print("   [OK] 回答生成成功")
         # 確保正確取得回應文字
-        answer_text = response.text if hasattr(response, 'text') else (
-            response.candidates[0].content.parts[0].text if response.candidates and len(response.candidates) > 0 
-            else "無法生成回答"
-        )
+        answer_text = None
+        try:
+            # 方法 1: 直接使用 text 屬性
+            if hasattr(response, 'text') and callable(getattr(response, 'text', None)):
+                try:
+                    answer_text = response.text()
+                except:
+                    pass
+            elif hasattr(response, 'text') and response.text:
+                answer_text = response.text
+            
+            # 方法 2: 從 candidates 中提取文字
+            if not answer_text and hasattr(response, 'candidates') and response.candidates:
+                text_parts = []
+                for candidate in response.candidates:
+                    if hasattr(candidate, 'content') and candidate.content:
+                        if hasattr(candidate.content, 'parts') and candidate.content.parts:
+                            for part in candidate.content.parts:
+                                # 檢查是否有 text 屬性
+                                if hasattr(part, 'text'):
+                                    part_text = part.text
+                                    if part_text:
+                                        text_parts.append(str(part_text))
+                if text_parts:
+                    answer_text = ''.join(text_parts)
+            
+            # 方法 3: 嘗試使用 parse 方法
+            if not answer_text and hasattr(response, 'parse'):
+                try:
+                    parsed = response.parse()
+                    if isinstance(parsed, str):
+                        answer_text = parsed
+                    elif hasattr(parsed, 'text'):
+                        answer_text = parsed.text
+                except:
+                    pass
+            
+            # 驗證和清理回應文字
+            if answer_text:
+                answer_text = str(answer_text).strip()
+                # 移除可能的編碼問題
+                answer_text = answer_text.replace('\u200b', '').replace('\ufeff', '')
+            
+            # 如果仍然沒有有效的回應文字
+            if not answer_text or len(answer_text) == 0:
+                print("   [警告] 無法提取回應文字，使用備用回答")
+                if documents and len(documents) > 0:
+                    first_doc = documents[0] if isinstance(documents, list) else documents
+                    content = first_doc.get('content', '無相關資料') if isinstance(first_doc, dict) else str(first_doc)
+                    answer_text = f"根據資料庫資料，我找到以下相關資訊：\n\n{content}"
+                else:
+                    answer_text = "抱歉，無法生成回答。請檢查 API 配置或稍後再試。"
+                    
+        except Exception as extract_error:
+            print(f"   [錯誤] 提取回應文字時發生錯誤: {extract_error}")
+            print(f"   回應類型: {type(response)}")
+            print(f"   回應屬性: {dir(response)}")
+            # 使用備用回答
+            if documents and len(documents) > 0:
+                try:
+                    first_doc = documents[0] if isinstance(documents, list) else documents
+                    content = first_doc.get('content', '無相關資料') if isinstance(first_doc, dict) else str(first_doc)
+                    answer_text = f"根據資料庫資料，我找到以下相關資訊：\n\n{content}"
+                except:
+                    answer_text = "抱歉，無法生成回答。請檢查 API 配置或稍後再試。"
+            else:
+                answer_text = "抱歉，無法生成回答。請檢查 API 配置或稍後再試。"
+        
         return {"answer": answer_text, "sources": documents}
 #------------------------------------------------------
     except Exception as e:
